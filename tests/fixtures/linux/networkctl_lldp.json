@@ -1,0 +1,12 @@
+[
+  {"Interface": "enp1s0", "Neighbors": [
+    {"SystemName": "ap-one", "ChassisID": "02:aa:bb:cc:dd:ee", "ChassisIDType": "mac",
+     "PortID": "02:aa:bb:cc:dd:ee", "PortIDType": "mac",
+     "PortDescription": "ETH0(PoE IN)", "SystemDescription": "Linux 3.10.108 mips",
+     "ManagementAddress": ["192.0.2.200"]}
+  ]},
+  {"Interface": "enp1s1", "Neighbors": [
+    {"SystemName": "core-a", "ChassisID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "ChassisIDType": "local", "PortID": "ge-0/0/1", "PortIDType": "ifname"}
+  ]}
+]

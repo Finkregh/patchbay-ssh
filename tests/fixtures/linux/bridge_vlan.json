@@ -1,0 +1,4 @@
+[
+  {"ifname": "enp1s0", "vlans": [{"vlan": 1, "flags": ["PVID", "Egress Untagged"]}, {"vlan": 50, "flags": []}]},
+  {"ifname": "enp1s1", "vlans": [{"vlan": 1, "flags": ["PVID", "Egress Untagged"]}]}
+]

@@ -1,0 +1,20 @@
+# /etc/sudoers.d/patchbay-ssh - validate with `visudo -cf /etc/sudoers.d/patchbay-ssh`
+# The script is root-owned, mode 0755, and runs only fixed read-only argv arrays.
+# `-n` fails instead of prompting; no password is ever requested over SSH.
+Defaults:patchbay !requiretty
+patchbay ALL=(root) NOPASSWD: /usr/local/libexec/patchbay-ssh
+
+# Strict per-command alternative (if the wrapper is not used):
+# Cmnd_Alias PATCHBAY_SSH_CMDS = \
+#   /usr/bin/lldpctl -f json, \
+#   /usr/bin/lldpctl -f keyvalue, \
+#   /sbin/bridge -j fdb show, \
+#   /sbin/bridge -j link show, \
+#   /sbin/bridge -j vlan show, \
+#   /usr/bin/ip -j -d link show, \
+#   /usr/bin/ip -j addr show, \
+#   /usr/bin/ip -j neigh show, \
+#   /usr/bin/ip -j route show table all
+# patchbay ALL=(root) NOPASSWD: PATCHBAY_SSH_CMDS
+# With per-command sudo the wrapper's run_cmd() must invoke `sudo -n -- <argv>` for
+# each privileged command; no wildcards, no sudo su, no sh -c.

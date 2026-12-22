@@ -1,0 +1,8 @@
+{"lldp": {"interface": [
+  {"igb0": {"alias": "LAN (lan)", "via": "LLDP", "rid": "4", "age": "3 days, 05:53:48",
+    "chassis": {"ap-two": {"id": {"type": "mac", "value": "02:aa:bb:cc:dd:ef"}, "descr": "Linux 3.10.108 mips", "mgmt-ip": ["192.0.2.25", "fe80::c206:c3ff:fe2d:4699"], "mgmt-iface": ["5", "2"]}},
+    "port": {"id": {"type": "mac", "value": "02:aa:bb:cc:dd:ef"}, "descr": "ETH2", "ttl": "120"}}},
+  {"igb0": {"alias": "LAN (lan)", "via": "LLDP", "rid": "5", "age": "3 days, 04:43:26",
+    "chassis": {"node-a": {"id": {"type": "local", "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}},
+    "port": {"id": {"type": "ifname", "value": "enp1s1"}, "ttl": "120"}}}
+]}}

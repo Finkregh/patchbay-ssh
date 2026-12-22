@@ -1,0 +1,3 @@
+? (192.0.2.95) at 02:aa:bb:cc:dd:95 on igb0 expires in 1128 seconds [ethernet]
+? (192.0.2.114) at (incomplete) on igb0 expired [ethernet]
+? (192.0.2.50) at 02:aa:bb:cc:dd:50 on igb0 expires in 1191 seconds [ethernet]

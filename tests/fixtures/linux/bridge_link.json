@@ -1,0 +1,4 @@
+[
+  {"ifindex": 2, "ifname": "enp1s0", "flags": ["BROADCAST", "MULTICAST", "UP", "LOWER_UP"], "mtu": 1500, "master": "br-lan", "state": "blocking", "priority": 32, "cost": 19},
+  {"ifindex": 3, "ifname": "enp1s1", "flags": ["BROADCAST", "MULTICAST", "UP", "LOWER_UP"], "mtu": 1500, "master": "br-lan", "state": "forwarding", "priority": 32, "cost": 5}
+]

@@ -1,0 +1,47 @@
+igb0: flags=1008943<UP,BROADCAST,RUNNING,PROMISC,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	description: LAN (lan)
+	options=4802028<VLAN_MTU,JUMBO_MTU,WOL_MAGIC,HWSTATS,MEXTPG>
+	ether 02:00:00:00:01:10
+	inet 192.0.2.1 netmask 0xffffff00 broadcast 192.0.2.255
+	inet6 fe80::1e86:bff:fe2c:d5b4%igb0 prefixlen 64 scopeid 0x1
+	inet6 2001:db8::1 prefixlen 64
+	media: Ethernet autoselect (1000baseT <full-duplex>)
+	status: active
+	nd6 options=21<PERFORMNUD,AUTO_LINKLOCAL>
+igb1: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	description: wan-bridge (opt2)
+	ether 02:00:00:00:01:11
+	inet 198.51.100.1 netmask 0xffffff00 broadcast 198.51.100.255
+	media: Ethernet autoselect (1000baseT <full-duplex>)
+	status: active
+re0: flags=8802<BROADCAST,SIMPLEX,MULTICAST> metric 0 mtu 1500
+	ether 02:00:00:00:01:12
+	media: Ethernet autoselect (none)
+	status: no carrier
+lo0: flags=1008049<UP,LOOPBACK,RUNNING,MULTICAST,LOWER_UP> metric 0 mtu 16384
+	inet 127.0.0.1 netmask 0xff000000
+	inet6 ::1 prefixlen 128
+	groups: lo
+wg0: flags=10080c1<UP,RUNNING,NOARP,MULTICAST,LOWER_UP> metric 0 mtu 1420
+	description: overlay (opt3)
+	inet 192.0.2.220 netmask 0xffffff00
+	groups: wg wireguard
+vlan0.51: flags=1008843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	description: meters (opt7)
+	ether 02:00:00:00:01:10
+	inet 192.0.2.128 netmask 0xffffff00 broadcast 192.0.2.255
+	groups: vlan
+	vlan: 51 vlanproto: 802.1q vlanpcp: 0 parent interface: igb0
+	media: Ethernet autoselect (1000baseT <full-duplex>)
+	status: active
+vlan0.50: flags=1008943<UP,BROADCAST,RUNNING,PROMISC,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1500
+	description: iot (opt6)
+	ether 02:00:00:00:01:10
+	inet 198.51.100.128 netmask 0xffffff00
+	groups: vlan
+	vlan: 50 vlanproto: 802.1q vlanpcp: 0 parent interface: igb0
+	media: Ethernet autoselect (1000baseT <full-duplex>)
+	status: active
+pppoe0: flags=10088d1<UP,POINTOPOINT,RUNNING,SIMPLEX,MULTICAST,LOWER_UP> metric 0 mtu 1492
+	inet 198.51.100.254 --> 198.51.100.253 netmask 0xffffffff
+	status: active

@@ -1,0 +1,5 @@
+[
+  {"mac": "02:00:00:00:00:10", "ifname": "enp1s0", "vlan": 1, "flags": [], "master": "br-lan", "state": "permanent"},
+  {"mac": "02:aa:bb:cc:dd:01", "ifname": "enp1s1", "vlan": 10, "flags": [], "master": "br-lan", "state": "dynamic"},
+  {"mac": "02:aa:bb:cc:dd:02", "ifname": "enp1s1", "flags": [], "master": "br-lan", "state": "dynamic"}
+]

@@ -1,0 +1,8 @@
+Routing tables
+
+Internet:
+Destination        Gateway            Flags         Netif Expire
+default            192.0.2.253        UGS          pppoe0
+192.0.2.0/24       link#1             U              igb0
+192.0.2.1          link#4             UHS             lo0
+198.51.100.0/24    link#2             U              igb1

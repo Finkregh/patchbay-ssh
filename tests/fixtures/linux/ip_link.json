@@ -1,0 +1,8 @@
+[
+  {"ifindex": 1, "ifname": "lo", "flags": ["LOOPBACK", "UP", "LOWER_UP"], "mtu": 65536, "operstate": "UNKNOWN", "link_type": "loopback", "address": "00:00:00:00:00:00"},
+  {"ifindex": 2, "ifname": "enp1s0", "flags": ["BROADCAST", "MULTICAST", "UP", "LOWER_UP"], "mtu": 1500, "master": "br-lan", "operstate": "UP", "link_type": "ether", "address": "02:00:00:00:00:10", "linkinfo": {"info_slave_kind": "bridge", "info_slave_data": {"state": "blocking"}}},
+  {"ifindex": 3, "ifname": "enp1s1", "flags": ["BROADCAST", "MULTICAST", "UP", "LOWER_UP"], "mtu": 1500, "master": "br-lan", "operstate": "UP", "link_type": "ether", "address": "02:00:00:00:00:11", "linkinfo": {"info_slave_kind": "bridge", "info_slave_data": {"state": "forwarding"}}},
+  {"ifindex": 4, "ifname": "br-lan", "flags": ["BROADCAST", "MULTICAST", "UP", "LOWER_UP"], "mtu": 1500, "operstate": "UP", "link_type": "ether", "address": "02:00:00:00:00:12"},
+  {"ifindex": 5, "ifname": "veth-lan", "flags": ["BROADCAST", "MULTICAST", "UP", "LOWER_UP"], "mtu": 1500, "operstate": "UP", "link_type": "ether", "address": "02:00:00:00:00:13"},
+  {"ifindex": 6, "ifname": "vlan.50", "flags": ["BROADCAST", "MULTICAST"], "mtu": 1500, "operstate": "DOWN", "operstate_raw": "DOWN", "link_type": "ether", "address": "02:00:00:00:00:14", "ifalias": "iot", "link": "enp1s0", "linkinfo": {"info_kind": "vlan", "info_data": {"id": 50}}}
+]

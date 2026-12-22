@@ -1,0 +1,5 @@
+[
+  {"dst": "192.0.2.142", "dev": "br-lan", "lladdr": "02:aa:bb:cc:dd:01", "state": ["REACHABLE"]},
+  {"dst": "192.0.2.50", "dev": "br-lan", "lladdr": "02:aa:bb:cc:dd:02", "state": ["STALE"]},
+  {"dst": "192.0.2.99", "dev": "br-lan", "state": ["FAILED"]}
+]

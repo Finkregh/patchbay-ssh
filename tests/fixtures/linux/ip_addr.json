@@ -1,0 +1,8 @@
+[
+  {"ifindex": 1, "ifname": "lo", "addr_info": [{"family": "inet", "local": "127.0.0.1", "prefixlen": 8}, {"family": "inet6", "local": "::1", "prefixlen": 128}]},
+  {"ifindex": 2, "ifname": "enp1s0", "addr_info": []},
+  {"ifindex": 3, "ifname": "enp1s1", "addr_info": []},
+  {"ifindex": 4, "ifname": "br-lan", "addr_info": [{"family": "inet", "local": "192.0.2.10", "prefixlen": 24}, {"family": "inet6", "local": "fe80::12", "prefixlen": 64}, {"family": "inet6", "local": "2001:db8::10", "prefixlen": 64}]},
+  {"ifindex": 5, "ifname": "veth-lan", "addr_info": [{"family": "inet", "local": "192.0.2.73", "prefixlen": 24}]},
+  {"ifindex": 6, "ifname": "vlan.50", "addr_info": [{"family": "inet", "local": "198.51.100.1", "prefixlen": 24}]}
+]

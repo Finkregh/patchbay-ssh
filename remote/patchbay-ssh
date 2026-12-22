@@ -1,0 +1,292 @@
+#!/bin/sh
+# patchbay-ssh - restricted forced-command endpoint for patchbay.
+#
+# Install as root:root mode 0755 at /usr/local/libexec/patchbay-ssh and
+# bind it to a dedicated key in authorized_keys:
+#
+#   restrict,from="192.0.2.10",command="/usr/local/libexec/patchbay-ssh" \
+#       ssh-ed25519 AAAA... patchbay-ssh-host
+#
+# The client can request exactly one capability identifier with no arguments.
+# Every command below is a fixed argv array; nothing from the client is ever
+# passed to a shell, eval, or an option parser. The script only runs read-only
+# inspection commands and emits one JSON envelope on stdout.
+
+set -u
+umask 077
+LC_ALL=C
+export LC_ALL
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+json_quote() {
+    # Read a file and emit it as a JSON string. Control bytes other than tab
+    # and newline are dropped; backslashes and quotes are escaped.
+    tr -d '\000-\010\013-\037' < "$1" |
+    awk 'BEGIN { printf "\"" }
+         {
+             if (NR > 1) printf "\\n"
+             gsub(/\\/, "\\\\")
+             gsub(/"/, "\\\"")
+             gsub(/\t/, "\\t")
+             printf "%s", $0
+         }
+         END { printf "\"" }'
+}
+
+json_quote_literal() {
+    # Fixed, trusted strings only: validated capability ids match
+    # [a-z0-9_-]+ and error messages are literals from this script.
+    printf '"%s"' "$1"
+}
+
+fail_envelope() {
+    cap=$1
+    msg=$2
+    printf '{"schema":1,"capability":%s,"ok":false,"commands":[],"error":%s}\n' \
+        "$(json_quote_literal "$cap")" "$(json_quote_literal "$msg")"
+    exit 64
+}
+
+# Optional sudo wrapper self-check: when invoked through sudo it must be a
+# root-owned script that the invoking user/group/other cannot write.
+if [ -n "${SUDO_USER:-}" ]; then
+    owner=
+    mode=
+    if stat -c '%u %a' "$0" >/dev/null 2>&1; then
+        owner=$(stat -c '%u' "$0" 2>/dev/null)
+        mode=$(stat -c '%a' "$0" 2>/dev/null)
+    elif stat -f '%u %Lp' "$0" >/dev/null 2>&1; then
+        owner=$(stat -f '%u' "$0" 2>/dev/null)
+        mode=$(stat -f '%Lp' "$0" 2>/dev/null)
+    fi
+    if [ "$owner" != "0" ]; then
+        fail_envelope "" "refusing: script is not owned by root"
+    fi
+    case "$mode" in
+        *[2367][0-7]|*[0-7][2367])
+            fail_envelope "" "refusing: script is writable by group or other"
+            ;;
+    esac
+fi
+
+find_cmd() {
+    name=$1
+    shift
+    found=$(command -v "$name" 2>/dev/null || true)
+    case "$found" in
+        /*)
+            if [ -x "$found" ]; then
+                printf '%s\n' "$found"
+                return 0
+            fi
+            ;;
+    esac
+    for dir in "$@"; do
+        if [ -x "$dir/$name" ]; then
+            printf '%s\n' "$dir/$name"
+            return 0
+        fi
+    done
+    return 1
+}
+
+raw=${SSH_ORIGINAL_COMMAND:-}
+if [ -z "$raw" ]; then
+    fail_envelope "" "missing capability"
+fi
+case "$raw" in
+    *[!abcdefghijklmnopqrstuvwxyz0123456789_-]*)
+        fail_envelope "" "invalid capability"
+        ;;
+esac
+case "$raw" in
+    [abcdefghijklmnopqrstuvwxyz0123456789]*) ;;
+    *) fail_envelope "" "invalid capability" ;;
+esac
+
+case "$raw" in
+    hostinfo|interfaces|lldp|lldp_keyvalue|lldp_networkctl|fdb|neighbors|routes|vlans)
+        capability=$raw
+        ;;
+    *)
+        fail_envelope "$raw" "unknown capability"
+        ;;
+esac
+
+TMPDIR=${TMPDIR:-/tmp}
+work=$(mktemp -d "$TMPDIR/patchbay-ssh.XXXXXX") || fail_envelope "$capability" "cannot create temp dir"
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+
+entries="$work/entries"
+: > "$entries"
+first_entry=1
+overall_ok=true
+
+TIMEOUT_BIN=$(find_cmd timeout /usr/bin /bin /usr/sbin /sbin || true)
+CMD_TIMEOUT=${PATCHBAY_SSH_CMD_TIMEOUT:-20}
+case "$CMD_TIMEOUT" in
+    ''|*[!0-9]*) CMD_TIMEOUT=20 ;;
+esac
+if [ -n "$TIMEOUT_BIN" ] && [ "$CMD_TIMEOUT" -gt 0 ]; then
+    HAVE_TIMEOUT=true
+else
+    HAVE_TIMEOUT=false
+fi
+
+run_cmd() {
+    id=$1
+    shift
+    out="$work/$id.out"
+    err="$work/$id.err"
+    : > "$out"
+    : > "$err"
+    if [ "$HAVE_TIMEOUT" = true ]; then
+        "$TIMEOUT_BIN" "$CMD_TIMEOUT" "$@" >"$out" 2>"$err" </dev/null
+        rc=$?
+    else
+        "$@" >"$out" 2>"$err" </dev/null
+        rc=$?
+    fi
+    if [ "$rc" -ne 0 ]; then
+        overall_ok=false
+    fi
+    {
+        [ "$first_entry" -eq 0 ] && printf ',\n'
+        first_entry=0
+        printf '{"id":%s,"argv":[' "$(json_quote_literal "$id")"
+        sep=''
+        for arg in "$@"; do
+            printf '%s%s' "$sep" "$(printf '%s' "$arg" | sed 's/\\/\\\\/g; s/"/\\"/g; s/^/"/; s/$/"/')"
+            sep=','
+        done
+        printf '],"rc":%s,"stdout":%s,"stderr":%s}' \
+            "$rc" "$(json_quote "$out")" "$(json_quote "$err")"
+    } >> "$entries"
+}
+
+os=$(uname -s 2>/dev/null || printf unknown)
+
+IP=$(find_cmd ip /usr/bin /sbin /usr/sbin /bin /usr/local/bin /usr/local/sbin || true)
+BRIDGE=$(find_cmd bridge /usr/bin /sbin /usr/sbin /bin /usr/local/bin /usr/local/sbin || true)
+LLDPCTL=$(find_cmd lldpctl /usr/bin /usr/sbin /usr/local/sbin /usr/local/bin /sbin || true)
+NETWORKCTL=$(find_cmd networkctl /usr/bin /bin /usr/sbin /sbin || true)
+IFCONFIG=$(find_cmd ifconfig /sbin /usr/sbin /usr/bin /bin || true)
+ARP=$(find_cmd arp /usr/sbin /usr/bin /sbin /bin || true)
+NDP=$(find_cmd ndp /usr/sbin /usr/bin /sbin /bin || true)
+NETSTAT=$(find_cmd netstat /usr/bin /bin /usr/sbin /sbin || true)
+UNAME=$(find_cmd uname /usr/bin /bin || true)
+HOSTNAME_BIN=$(find_cmd hostname /usr/bin /bin || true)
+CAT_BIN=$(find_cmd cat /usr/bin /bin || true)
+
+if [ "$os" = Linux ]; then
+    case "$capability" in
+        hostinfo)
+            [ -n "$UNAME" ] || fail_envelope "$capability" "missing command uname"
+            [ -n "$HOSTNAME_BIN" ] || fail_envelope "$capability" "missing command hostname"
+            run_cmd os "$UNAME" -s
+            run_cmd kernel "$UNAME" -r
+            run_cmd hostname "$HOSTNAME_BIN"
+            if [ -r /etc/os-release ] && [ -n "$CAT_BIN" ]; then
+                run_cmd os_release "$CAT_BIN" /etc/os-release
+            fi
+            ;;
+        interfaces)
+            [ -n "$IP" ] || fail_envelope "$capability" "missing command ip"
+            run_cmd ip_link "$IP" -j -d link show
+            run_cmd ip_addr "$IP" -j addr show
+            ;;
+        lldp)
+            if [ -n "$LLDPCTL" ]; then
+                run_cmd lldp_json "$LLDPCTL" -f json
+            elif [ -n "$NETWORKCTL" ]; then
+                run_cmd networkctl_lldp "$NETWORKCTL" lldp --json=short
+            else
+                fail_envelope "$capability" "missing command lldpctl/networkctl"
+            fi
+            ;;
+        lldp_keyvalue)
+            [ -n "$LLDPCTL" ] || fail_envelope "$capability" "missing command lldpctl"
+            run_cmd lldp_keyvalue "$LLDPCTL" -f keyvalue
+            ;;
+        lldp_networkctl)
+            [ -n "$NETWORKCTL" ] || fail_envelope "$capability" "missing command networkctl"
+            run_cmd networkctl_lldp "$NETWORKCTL" lldp --json=short
+            ;;
+        fdb)
+            [ -n "$BRIDGE" ] || fail_envelope "$capability" "missing command bridge"
+            run_cmd bridge_fdb "$BRIDGE" -j fdb show
+            run_cmd bridge_link "$BRIDGE" -j link show
+            run_cmd bridge_vlan "$BRIDGE" -j vlan show
+            ;;
+        neighbors)
+            [ -n "$IP" ] || fail_envelope "$capability" "missing command ip"
+            run_cmd ip_neigh "$IP" -j neigh show
+            ;;
+        routes)
+            [ -n "$IP" ] || fail_envelope "$capability" "missing command ip"
+            run_cmd ip_route "$IP" -j route show table all
+            ;;
+        vlans)
+            [ -n "$BRIDGE" ] || fail_envelope "$capability" "missing command bridge"
+            run_cmd bridge_vlan "$BRIDGE" -j vlan show
+            ;;
+    esac
+elif [ "$os" = FreeBSD ]; then
+    case "$capability" in
+        hostinfo)
+            [ -n "$UNAME" ] || fail_envelope "$capability" "missing command uname"
+            [ -n "$HOSTNAME_BIN" ] || fail_envelope "$capability" "missing command hostname"
+            run_cmd os "$UNAME" -s
+            run_cmd kernel "$UNAME" -r
+            run_cmd hostname "$HOSTNAME_BIN"
+            ;;
+        interfaces|vlans)
+            [ -n "$IFCONFIG" ] || fail_envelope "$capability" "missing command ifconfig"
+            run_cmd ifconfig "$IFCONFIG" -a
+            ;;
+        lldp)
+            [ -n "$LLDPCTL" ] || fail_envelope "$capability" "missing command lldpctl"
+            run_cmd lldp_json "$LLDPCTL" -f json
+            ;;
+        lldp_keyvalue)
+            [ -n "$LLDPCTL" ] || fail_envelope "$capability" "missing command lldpctl"
+            run_cmd lldp_keyvalue "$LLDPCTL" -f keyvalue
+            ;;
+        lldp_networkctl)
+            fail_envelope "$capability" "networkctl is not available on FreeBSD"
+            ;;
+        fdb)
+            if [ -n "$BRIDGE" ]; then
+                run_cmd bridge_fdb "$BRIDGE" -j fdb show
+                run_cmd bridge_link "$BRIDGE" -j link show
+                run_cmd bridge_vlan "$BRIDGE" -j vlan show
+            else
+                fail_envelope "$capability" "missing command bridge"
+            fi
+            ;;
+        neighbors)
+            [ -n "$ARP" ] || fail_envelope "$capability" "missing command arp"
+            run_cmd arp "$ARP" -an
+            if [ -n "$NDP" ]; then
+                run_cmd ndp "$NDP" -an
+            fi
+            ;;
+        routes)
+            [ -n "$NETSTAT" ] || fail_envelope "$capability" "missing command netstat"
+            run_cmd routes4 "$NETSTAT" -rn -f inet
+            run_cmd routes6 "$NETSTAT" -rn -f inet6
+            ;;
+    esac
+else
+    fail_envelope "$capability" "unsupported operating system"
+fi
+
+printf '{"schema":1,"capability":%s,"ok":%s,"commands":[\n' \
+    "$(json_quote_literal "$capability")" "$overall_ok"
+cat "$entries"
+printf '\n]}\n'
+if [ "$overall_ok" = true ]; then
+    exit 0
+fi
+exit 1

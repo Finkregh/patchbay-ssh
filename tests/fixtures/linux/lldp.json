@@ -1,0 +1,11 @@
+{"lldp": {"interface": [
+  {"enp1s0": {"via": "LLDP", "rid": "5", "age": "0 day, 16:27:36",
+    "chassis": {"ap-one": {"id": {"type": "mac", "value": "02:aa:bb:cc:dd:ee"}, "descr": "Linux 3.10.108 mips", "mgmt-ip": ["192.0.2.200", "fe80::a"], "mgmt-iface": ["5", "3"]}},
+    "port": {"id": {"type": "mac", "value": "02:aa:bb:cc:dd:ee"}, "descr": "ETH0(PoE IN)", "ttl": "120"}}},
+  {"enp1s1": {"via": "LLDP", "rid": "3", "age": "0 day, 16:21:48",
+    "chassis": {"core-a": {"id": {"type": "local", "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, "capability": [{"type": "Bridge", "enabled": false}]}},
+    "port": {"id": {"type": "ifname", "value": "ge-0/0/1"}, "ttl": "120"}}},
+  {"veth-lan": {"via": "LLDP", "rid": "2", "age": "3 days, 04:43:18",
+    "chassis": {"node-a": {"id": {"type": "local", "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}}},
+    "port": {"id": {"type": "ifname", "value": "veth-lan-peer"}, "ttl": "120"}}}
+]}}

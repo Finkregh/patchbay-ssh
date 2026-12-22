@@ -1,0 +1,8 @@
+# Dedicated collector key with a forced command. `restrict` disables pty, agent,
+# X11, port, and stream-local forwarding. Replace the address, key, and comment.
+# Install as <ssh user>/.ssh/authorized_keys (or /root/.ssh/authorized_keys).
+restrict,from="192.0.2.10",command="/usr/local/libexec/patchbay-ssh" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample patchbay-ssh-node-a
+
+# Non-root SSH user (e.g. patchbay) with the wrapper allowed through sudo -n:
+# install remote/sudoers.example too, then bind the key to:
+# restrict,from="192.0.2.10",command="sudo -n /usr/local/libexec/patchbay-ssh" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample patchbay-ssh-node-a

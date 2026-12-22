@@ -1,0 +1,4 @@
+[
+  {"dst": "default", "gateway": "192.0.2.1", "dev": "br-lan", "protocol": "dhcp", "prefsrc": "192.0.2.10", "metric": 1024, "flags": []},
+  {"dst": "192.0.2.0/24", "dev": "br-lan", "protocol": "kernel", "scope": "link", "prefsrc": "192.0.2.10", "flags": []}
+]

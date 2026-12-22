@@ -1,0 +1,6 @@
+Routing tables
+
+Internet6:
+Destination                       Gateway                       Flags         Netif Expire
+::1                               link#4                        UHS             lo0
+2001:db8::/64                     link#1                        U              igb0
