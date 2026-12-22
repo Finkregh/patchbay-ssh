@@ -52,7 +52,11 @@ def build_ssh_argv(host: HostConfig, capability: str) -> list[str]:
     argv = [
         ssh,
         "-T",
+        "-F", "/dev/null",
         "-o", "BatchMode=yes",
+        "-o", "IdentityAgent=none",
+        "-o", "ControlMaster=no",
+        "-o", "ControlPath=none",
         "-o", "StrictHostKeyChecking=yes",
         "-o", f"UserKnownHostsFile={host.known_hosts}",
         "-o", "IdentitiesOnly=yes",

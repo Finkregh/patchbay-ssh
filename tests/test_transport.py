@@ -75,6 +75,7 @@ def test_build_ssh_argv_exact_flags(tmp_path: Path):
         f"UserKnownHostsFile={host.known_hosts}", "IdentitiesOnly=yes",
         "PasswordAuthentication=no", "KbdInteractiveAuthentication=no",
         "ForwardAgent=no", "ClearAllForwardings=yes", "RequestTTY=no",
+        "IdentityAgent=none", "ControlMaster=no", "ControlPath=none",
         "ConnectTimeout=7",
     ):
         assert required in opts
