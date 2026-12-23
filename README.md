@@ -276,6 +276,21 @@ python -m patchbay_ssh.parse --config /data/ssh-hosts.toml --live host-a \
     --capability lldp --parser lldp_json
 ```
 
+## Nix
+
+The repository ships a flake for the remote endpoint script, a generic NixOS
+endpoint module, and a pure `ssh-hosts.toml` config renderer:
+
+```bash
+nix build .#default
+nix flake check
+nix develop
+```
+
+See [`docs/nix.md`](docs/nix.md) for outputs, module options, and the
+`lib.renderHostsConfig` helper. The Python plugin and patchbay itself are not
+packaged by this flake.
+
 ## Tests
 
 The tests stub SSH (`subprocess.Popen`) and use only sanitized fixtures; no network
@@ -296,6 +311,10 @@ timeouts/output cap/key checks, fetch-before-write, per-host failure isolation, 
 pruning, and AP port alias/MAC resolution. Fixtures were derived from read-only
 captures of Linux (lldpd + bridge) and FreeBSD/OPNsense shapes and then sanitized to
 documentation addresses and `02:...` MACs.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).
 
 ## Known limitations
 
