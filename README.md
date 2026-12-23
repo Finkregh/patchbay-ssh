@@ -20,11 +20,11 @@ remote/authorized_keys.example   dedicated key with restrict,from=,command=
 remote/sudoers.example           optional wrapper or per-command sudoers
 src/patchbay_ssh/collector.py    patchbay Collector implementation (fetch-then-write)
 src/patchbay_ssh/config.py       ssh-hosts.toml schema and validation
-src/patchbay_ssh/transport.py    subprocess ssh with pinned known_hosts/timeouts/caps
+src/patchbay_ssh/transport.py    Paramiko SSH client with pinned known_hosts/timeouts/caps
 src/patchbay_ssh/parsers/        built-in/declarative/custom parser registry
 src/patchbay_ssh/parse.py        debug CLI (`python -m patchbay_ssh.parse`)
 tests/                           pytest tests + sanitized Linux/FreeBSD fixtures
-Dockerfile                       patchbay 0.50.0 image with openssh-client and this plugin
+Dockerfile                       patchbay 0.50.0 image with Paramiko and this plugin
 ```
 
 ## Security model
@@ -33,10 +33,11 @@ Dockerfile                       patchbay 0.50.0 image with openssh-client and t
   command is an exact argv array executed directly; there is no `sh -c`, `eval`,
   client argument passing, pipe, or path input. Client input is validated as
   `^[a-z0-9][a-z0-9_-]*$` and must be in the capability table.
-- **Only SSH pull.** Patchbay opens a non-interactive SSH connection
-  (`BatchMode=yes`, `StrictHostKeyChecking=yes`, pinned `UserKnownHostsFile`,
-  `IdentitiesOnly=yes`, no password/keyboard-interactive auth, no agent or
-  forwarding, connect timeout, hard wall-clock timeout and output byte cap). The
+- **Only SSH pull.** Patchbay uses Paramiko's `SSHClient` (no external `ssh`
+  binary): host keys are accepted only from the configured `known_hosts` file via
+  `RejectPolicy`, auth uses only the configured private key (`look_for_keys=False`,
+  `allow_agent=False`, no password), and no PTY or forwarding is requested. Connect,
+  command, and reads share one wall-clock timeout, with output byte caps. The
   private key file must not be group/world accessible.
 - **Forced command.** Install `remote/patchbay-ssh` as root-owned mode `0755`, e.g.
   `/usr/local/libexec/patchbay-ssh`, and bind one dedicated key per host with
@@ -297,7 +298,7 @@ patchbay itself are not packaged by this flake.
 
 ## Tests
 
-The tests stub SSH (`subprocess.Popen`) and use only sanitized fixtures; no network
+The tests stub the Paramiko client and use only sanitized fixtures; no network
 or remote host is required. They also import `patchbay.db` for in-memory collector
 tests.
 
@@ -334,10 +335,10 @@ MIT — see [`LICENSE`](LICENSE).
   work, but test a real forced-command `command=` on a non-production key before
   rollout. This repository does not install `authorized_keys`, wrapper, or sudoers on
   any host.
-- **Patchbay image**: the upstream container image has no `openssh-client`; the
-  repository's `Dockerfile` derives from `ghcr.io/dsmorgan/patchbay:0.50.0` and adds
-  `ssh`, and the key/known_hosts/config are mounted read-only. The plugin does not
-  manage keys or fetch host keys at collect time.
+- **Patchbay image**: the plugin depends on `paramiko`, so the repository's
+  `Dockerfile` derives from `ghcr.io/dsmorgan/patchbay:0.50.0` and installs the
+  plugin without adding `openssh-client`; the key/known_hosts/config are mounted
+  read-only. The plugin does not manage keys or fetch host keys at collect time.
 - **Rate counters / phase 2**: sysfs counters and per-port rates are not implemented;
   `speed_bps` is populated where the command exposes it (FreeBSD media line).
 - **Routes**: parsed but not written to `subnets` in this MVP.

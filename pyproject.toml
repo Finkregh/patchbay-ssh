@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Read-only SSH host collector plugin for patchbay (Linux and FreeBSD/OPNsense)"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["paramiko>=3.4"]
 
 [project.optional-dependencies]
 test = ["pytest>=8"]

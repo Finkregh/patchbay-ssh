@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from patchbay.plugin_settings import Text  # pyright: ignore[reportMissingImports]
 
-from .config import ConfigError, HostConfig, SSHConfig, load_config
+from .config import HostConfig, SSHConfig, load_config
 from .parsers import ParserError, interface_allowed, parse_capability
 from .transport import Envelope, TransportError, run_ssh
 
@@ -44,7 +44,7 @@ class SSHCollector:
     """Read-only SSH collector with fetch-then-write semantics.
 
     `fetch` and `config_loader` are injectable for tests; production uses
-    subprocess ssh (`transport.run_ssh`) and the TOML file configured by the
+    Paramiko SSH (`transport.run_ssh`) and the TOML file configured by the
     plugin's `config_path` setting.
     """
 
