@@ -285,11 +285,12 @@ endpoint module, and a pure `ssh-hosts.toml` config renderer:
 nix build .#default
 nix flake check
 nix develop
+prek install   # optional: enable the repo's commit hooks
 ```
 
-See [`docs/nix.md`](docs/nix.md) for outputs, module options, and the
-`lib.renderHostsConfig` helper. The Python plugin and patchbay itself are not
-packaged by this flake.
+See [`docs/nix.md`](docs/nix.md) for outputs, module options, the
+`lib.renderHostsConfig` helper, and the pre-commit hooks. The Python plugin and
+patchbay itself are not packaged by this flake.
 
 ## Tests
 
