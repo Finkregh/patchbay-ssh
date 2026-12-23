@@ -5,13 +5,7 @@
   lib,
   stdenvNoCC,
   shellcheck,
-  # Managed by scripts/pre-commit-nix-pins.sh: the pre-commit hook rewrites
-  # this rev to the repository HEAD at commit time. The flake itself passes
-  # `src = self`, so this default is only for standalone callPackage use.
-  src ? builtins.fetchGit {
-    url = "https://github.com/Finkregh/patchbay-ssh.git";
-    rev = "9a5b5db6a28ef031124726e88e5a8faf8004d977";
-  },
+  src,
 }:
 
 stdenvNoCC.mkDerivation {

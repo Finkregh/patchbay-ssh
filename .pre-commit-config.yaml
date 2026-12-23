@@ -4,17 +4,13 @@
 #   prek install
 #   prek run --all-files
 #
-# `nix-pins` refreshes flake.lock (and stages it) and updates the standalone
-# `builtins.fetchGit` revision in nix/package.nix to the current HEAD. The
-# fallback pin is one commit behind the commit being created by definition
-# (pre-commit runs before the commit exists); the flake's own package always
-# passes `src = self`, so this default is only for standalone callPackage use.
+# `update-flake-lock` refreshes flake.lock and stages it when inputs changed.
 repos:
   - repo: local
     hooks:
-      - id: nix-pins
-        name: update flake.lock and standalone source rev
-        entry: scripts/pre-commit-nix-pins.sh
+      - id: update-flake-lock
+        name: update flake.lock
+        entry: scripts/pre-commit-update-flake-lock.sh
         language: system
         pass_filenames: false
         always_run: true

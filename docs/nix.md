@@ -94,19 +94,17 @@ nix fmt
 ```
 
 The package's build check runs `sh -n` and `shellcheck` over
-`remote/patchbay-ssh`.
+`remote/patchbay-ssh`. `nix/package.nix` takes `src` as a required argument:
+the flake passes `src = self`, and standalone callers must pass their checkout
+source explicitly.
 
 ## Commit hooks
 
 Install the local hooks with `prek install` (or `pre-commit install`). The
 shared [`.pre-commit-config.yaml`](../.pre-commit-config.yaml) runs:
 
-- `scripts/pre-commit-nix-pins.sh` — runs `nix flake update` and stages
-  `flake.lock` when it changes, and updates the standalone `builtins.fetchGit`
-  `rev` in `nix/package.nix` to the current repository HEAD. Because pre-commit
-  runs before the new commit exists, the fallback pin necessarily names the
-  previous commit; the flake's package always builds with `src = self`, so this
-  only affects standalone `callPackage` use;
+- `scripts/pre-commit-update-flake-lock.sh` — runs `nix flake update` and
+  stages `flake.lock` when inputs changed;
 - `nix fmt` (nixfmt) on `.nix` files;
 - `shellcheck` on `remote/patchbay-ssh`;
 - `nix flake check`.
