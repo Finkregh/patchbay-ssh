@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from patchbay.plugin_settings import Text  # pyright: ignore[reportMissingImports]
 
-from .config import ConfigError, HostConfig, SSHConfig, config_path, load_config
+from .config import ConfigError, HostConfig, SSHConfig, load_config
 from .parsers import ParserError, interface_allowed, parse_capability
 from .transport import Envelope, TransportError, run_ssh
 
@@ -45,8 +45,7 @@ class SSHCollector:
 
     `fetch` and `config_loader` are injectable for tests; production uses
     subprocess ssh (`transport.run_ssh`) and the TOML file configured by the
-    plugin's `config_path` setting (legacy `PATCHBAY_SSH_CONFIG` is still used
-    when no setting is supplied).
+    plugin's `config_path` setting.
     """
 
     name = SOURCE
@@ -71,10 +70,11 @@ class SSHCollector:
         config_loader: Callable[[], SSHConfig] | None = None,
     ) -> None:
         self._fetch = fetch or run_ssh
-        self._config_loader = config_loader or load_config
+        self._config_loader = config_loader or (
+            lambda: load_config(DEFAULT_CONFIG_PATH))
 
     def configured(self, settings: Any) -> bool:
-        return bool(_settings_config_path(settings) or config_path())
+        return bool(_settings_config_path(settings))
 
     def _load_config(self, settings: Any) -> SSHConfig:
         chosen = _settings_config_path(settings)

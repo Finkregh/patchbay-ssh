@@ -139,12 +139,6 @@ class _SettingsMap:
     def values_for(self, source: str) -> dict[str, Any]:
         return self._values if source == "ssh" else {}
 
-def test_configured_reads_config_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    c = SSHCollector(fetch=lambda h, cap: _env(cap, {}))
-    assert c.configured(None) is False
-    monkeypatch.setenv("PATCHBAY_SSH_CONFIG", str(tmp_path / "hosts.toml"))
-    assert c.configured(None) is True
-
 def test_configured_and_loader_use_plugin_setting(tmp_path: Path):
     path = tmp_path / "ssh-hosts.toml"
     path.write_text(
@@ -155,6 +149,7 @@ def test_configured_and_loader_use_plugin_setting(tmp_path: Path):
     assert c.configured(settings) is True
     assert [h.name for h in c._load_config(settings).hosts] == ["h"]
     assert c.configured(_SettingsMap()) is False
+    assert c.configured(None) is False
 
 
 def test_full_collection_linux_and_freebsd(conn: sqlite3.Connection):

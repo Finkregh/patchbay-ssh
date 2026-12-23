@@ -50,16 +50,6 @@ os = "freebsd"
     assert "ifconfig" not in opn.parsers  # defaults selected per os
 
 
-def test_environment_path_validation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    cfg = parse_config({"hosts": [{"name": "h", "address": "a.example", "user": "u"}]})
-    path = tmp_path / "hosts.toml"
-    path.write_text(
-        '[[hosts]]\nname = "h"\naddress = "a.example"\nuser = "u"\n', encoding="utf-8")
-    monkeypatch.setenv("PATCHBAY_SSH_CONFIG", str(path))
-    loaded = load_config()
-    assert loaded.hosts[0].name == cfg.hosts[0].name
-
-
 @pytest.mark.parametrize("data,fragment", [
     ({}, "at least one"),
     ({"hosts": [{"name": "h", "address": "a", "user": "u", "oops": 1}]}, "unknown keys"),

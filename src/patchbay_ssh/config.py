@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-CONFIG_ENV = "PATCHBAY_SSH_CONFIG"
 DEFAULT_CAPABILITIES = {
     "linux": ("hostinfo", "interfaces", "lldp", "fdb", "neighbors", "routes", "vlans"),
     "freebsd": ("hostinfo", "interfaces", "lldp", "neighbors", "routes", "vlans"),
@@ -64,16 +62,9 @@ class SSHConfig:
         return {h.name: h for h in self.hosts}
 
 
-def config_path() -> Path | None:
-    raw = os.environ.get(CONFIG_ENV, "").strip()
-    return Path(raw) if raw else None
-
-
-def load_config(path: str | os.PathLike[str] | None = None) -> SSHConfig:
+def load_config(path: str | Path) -> SSHConfig:
     """Read and validate the TOML file. Raises ConfigError on any problem."""
-    chosen = Path(path) if path is not None else config_path()
-    if chosen is None:
-        raise ConfigError(f"{CONFIG_ENV} is not set")
+    chosen = Path(path)
     try:
         data = tomllib.loads(chosen.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:

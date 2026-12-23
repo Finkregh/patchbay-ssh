@@ -76,9 +76,8 @@ the envelope, and the collector skips that host for the poll (no pruning).
 The collector declares `kind = "monitoring"`, `title = "SSH hosts"`, and
 `contract_version = 3`. Configure `config_path` on **Settings > Sources** (default
 `/data/ssh-hosts.toml`): it points at the TOML file below on the patchbay host.
-Secrets stay in key file paths or mounted files, never in the TOML. For the debug
-CLI or standalone use, `PATCHBAY_SSH_CONFIG` still names the file when no plugin
-setting is supplied.
+Secrets stay in key file paths or mounted files, never in the TOML. The debug
+CLI takes the file explicitly with `--config`.
 
 ```toml
 [[hosts]]
