@@ -132,11 +132,29 @@ def _rows(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> list[sqlite
     return conn.execute(sql, params).fetchall()
 
 
+class _SettingsMap:
+    def __init__(self, values: dict[str, Any] | None = None):
+        self._values = values or {}
+
+    def values_for(self, source: str) -> dict[str, Any]:
+        return self._values if source == "ssh" else {}
+
 def test_configured_reads_config_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     c = SSHCollector(fetch=lambda h, cap: _env(cap, {}))
     assert c.configured(None) is False
     monkeypatch.setenv("PATCHBAY_SSH_CONFIG", str(tmp_path / "hosts.toml"))
     assert c.configured(None) is True
+
+def test_configured_and_loader_use_plugin_setting(tmp_path: Path):
+    path = tmp_path / "ssh-hosts.toml"
+    path.write_text(
+        '[[hosts]]\nname = "h"\naddress = "a.example"\nuser = "u"\n', encoding="utf-8")
+    settings = _SettingsMap({"config_path": str(path)})
+    c = SSHCollector(fetch=lambda h, cap: _env(cap, {}),
+                     config_loader=lambda: (_ for _ in ()).throw(AssertionError("unused")))
+    assert c.configured(settings) is True
+    assert [h.name for h in c._load_config(settings).hosts] == ["h"]
+    assert c.configured(_SettingsMap()) is False
 
 
 def test_full_collection_linux_and_freebsd(conn: sqlite3.Connection):

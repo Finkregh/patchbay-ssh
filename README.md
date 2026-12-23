@@ -24,6 +24,7 @@ src/patchbay_ssh/transport.py    subprocess ssh with pinned known_hosts/timeouts
 src/patchbay_ssh/parsers/        built-in/declarative/custom parser registry
 src/patchbay_ssh/parse.py        debug CLI (`python -m patchbay_ssh.parse`)
 tests/                           pytest tests + sanitized Linux/FreeBSD fixtures
+Dockerfile                       patchbay 0.50.0 image with openssh-client and this plugin
 ```
 
 ## Security model
@@ -72,9 +73,12 @@ the envelope, and the collector skips that host for the poll (no pruning).
 
 ## Host configuration
 
-Point `PATCHBAY_SSH_CONFIG` at a TOML file (for an out-of-tree plugin, this is a plain
-environment variable; secrets stay in a key file path or env, never in the TOML).
-The collector is configured when this variable is set.
+The collector declares `kind = "monitoring"`, `title = "SSH hosts"`, and
+`contract_version = 3`. Configure `config_path` on **Settings > Sources** (default
+`/data/ssh-hosts.toml`): it points at the TOML file below on the patchbay host.
+Secrets stay in key file paths or mounted files, never in the TOML. For the debug
+CLI or standalone use, `PATCHBAY_SSH_CONFIG` still names the file when no plugin
+setting is supplied.
 
 ```toml
 [[hosts]]
@@ -331,9 +335,10 @@ MIT — see [`LICENSE`](LICENSE).
   work, but test a real forced-command `command=` on a non-production key before
   rollout. This repository does not install `authorized_keys`, wrapper, or sudoers on
   any host.
-- **Patchbay image**: the container image has no `openssh-client`; a derived image (or
-  upstream image addition) must provide `ssh`, and the key/known_hosts/config mounted
-  read-only. The plugin does not manage keys or fetch host keys at collect time.
+- **Patchbay image**: the upstream container image has no `openssh-client`; the
+  repository's `Dockerfile` derives from `ghcr.io/dsmorgan/patchbay:0.50.0` and adds
+  `ssh`, and the key/known_hosts/config are mounted read-only. The plugin does not
+  manage keys or fetch host keys at collect time.
 - **Rate counters / phase 2**: sysfs counters and per-port rates are not implemented;
   `speed_bps` is populated where the command exposes it (FreeBSD media line).
 - **Routes**: parsed but not written to `subnets` in this MVP.

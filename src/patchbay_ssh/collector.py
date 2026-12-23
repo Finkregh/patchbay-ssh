@@ -6,12 +6,28 @@ import ipaddress
 import sqlite3
 from typing import Any, Callable
 
+from patchbay.plugin_settings import Text  # pyright: ignore[reportMissingImports]
+
 from .config import ConfigError, HostConfig, SSHConfig, config_path, load_config
 from .parsers import ParserError, interface_allowed, parse_capability
 from .transport import Envelope, TransportError, run_ssh
 
 SOURCE = "ssh"
 LLDP_SOURCE = "lldp"
+DEFAULT_CONFIG_PATH = "/data/ssh-hosts.toml"
+
+def _settings_config_path(settings: Any) -> str | None:
+    getter = getattr(settings, "values_for", None)
+    if not callable(getter):
+        return None
+    try:
+        values: Any = getter(SOURCE) or {}
+    except Exception:
+        return None
+    configured = values.get("config_path") if hasattr(values, "get") else None
+    if isinstance(configured, str) and configured.strip():
+        return configured.strip()
+    return None
 
 
 def _looks_like_ip(value: str | None) -> bool:
@@ -28,11 +44,25 @@ class SSHCollector:
     """Read-only SSH collector with fetch-then-write semantics.
 
     `fetch` and `config_loader` are injectable for tests; production uses
-    subprocess ssh (`transport.run_ssh`) and the TOML file named by
-    PATCHBAY_SSH_CONFIG.
+    subprocess ssh (`transport.run_ssh`) and the TOML file configured by the
+    plugin's `config_path` setting (legacy `PATCHBAY_SSH_CONFIG` is still used
+    when no setting is supplied).
     """
 
     name = SOURCE
+    kind = "monitoring"
+    title = "SSH hosts"
+    contract_version = 3
+    settings_fields = (
+        Text(
+            "config_path",
+            "Hosts config file",
+            default=DEFAULT_CONFIG_PATH,
+            example=DEFAULT_CONFIG_PATH,
+            help="TOML file with [[hosts]] entries; key and known_hosts paths "
+                 "are read on the patchbay host.",
+        ),
+    )
 
     def __init__(
         self,
@@ -44,12 +74,18 @@ class SSHCollector:
         self._config_loader = config_loader or load_config
 
     def configured(self, settings: Any) -> bool:
-        return config_path() is not None
+        return bool(_settings_config_path(settings) or config_path())
+
+    def _load_config(self, settings: Any) -> SSHConfig:
+        chosen = _settings_config_path(settings)
+        if chosen:
+            return load_config(chosen)
+        return self._config_loader()
 
     def collect(self, settings: Any, conn: sqlite3.Connection) -> str:
         from patchbay import db  # pyright: ignore[reportMissingImports]
 
-        config = self._config_loader()
+        config = self._load_config(settings)
         fetched: list[tuple[HostConfig, dict[str, Any], list[str]]] = []
         failures: list[str] = []
 
