@@ -24,7 +24,6 @@ src/patchbay_ssh/transport.py    Paramiko SSH client with pinned known_hosts/tim
 src/patchbay_ssh/parsers/        built-in/declarative/custom parser registry
 src/patchbay_ssh/parse.py        debug CLI (`python -m patchbay_ssh.parse`)
 tests/                           pytest tests + sanitized Linux/FreeBSD fixtures
-Dockerfile                       patchbay 0.50.0 image with Paramiko and this plugin
 ```
 
 ## Security model
@@ -335,10 +334,10 @@ MIT — see [`LICENSE`](LICENSE).
   work, but test a real forced-command `command=` on a non-production key before
   rollout. This repository does not install `authorized_keys`, wrapper, or sudoers on
   any host.
-- **Patchbay image**: the plugin depends on `paramiko`, so the repository's
-  `Dockerfile` derives from `ghcr.io/dsmorgan/patchbay:0.50.0` and installs the
-  plugin without adding `openssh-client`; the key/known_hosts/config are mounted
-  read-only. The plugin does not manage keys or fetch host keys at collect time.
+- **Patchbay image**: the plugin depends on `paramiko` (no `openssh-client`
+  needed); install the plugin into the patchbay environment and mount the
+  key/known_hosts/config read-only. The plugin does not manage keys or fetch host
+  keys at collect time.
 - **Rate counters / phase 2**: sysfs counters and per-port rates are not implemented;
   `speed_bps` is populated where the command exposes it (FreeBSD media line).
 - **Routes**: parsed but not written to `subnets` in this MVP.
