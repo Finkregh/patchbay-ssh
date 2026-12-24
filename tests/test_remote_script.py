@@ -30,10 +30,11 @@ def _make_stub_script(tmp_path: Path) -> Path:
     stub.mkdir()
     copy = tmp_path / "patchbay-ssh"
     text = SCRIPT.read_text(encoding="utf-8")
-    old = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-    assert old in text
-    text = text.replace(
-        old, f'PATH="{stub}:/run/current-system/sw/bin:{old[5:]}"', 1)
+    lines = text.splitlines(keepends=True)
+    path_index = next(i for i, line in enumerate(lines) if line.startswith("PATH="))
+    old = lines[path_index].removeprefix("PATH=").strip()
+    lines[path_index] = f'PATH="{stub}:{old}"\n'
+    text = "".join(lines)
     copy.write_text(text, encoding="utf-8")
     copy.chmod(0o755)
 

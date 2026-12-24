@@ -251,6 +251,43 @@ def test_port_alias_and_mac_resolution(conn: sqlite3.Connection):
     conn2.close()
 
 
+def test_ambiguous_mac_resolution_prefers_reported_port_name(conn: sqlite3.Connection):
+    ap_id = db.upsert_device(conn, name="ap-one", source="omada", role="ap")
+    for name in ("br0", "eth0", "eth0.1"):
+        db.upsert_interface(conn, device_id=ap_id, name=name,
+                            source="omada", mac="02:aa:bb:cc:dd:ee")
+    conn.commit()
+    host = _linux_host(name="node-a")
+    _collector(conn, (host,)).collect(None, conn)
+    links = {(r["a_device"], r["a_interface"], r["b_device"], r["b_interface"])
+             for r in _rows(conn, "SELECT * FROM links WHERE source='lldp'")}
+    assert ("ap-one", "eth0", "node-a", "enp1s0") in links
+    assert not any(row[1] == "br0" for row in links)
+
+
+def test_ambiguous_mac_resolution_falls_back_to_reported_port(conn: sqlite3.Connection):
+    ap_id = db.upsert_device(conn, name="ap-one", source="omada", role="ap")
+    for name in ("br0", "eth0"):
+        db.upsert_interface(conn, device_id=ap_id, name=name,
+                            source="omada", mac="02:aa:bb:cc:dd:ee")
+    conn.commit()
+    host = _linux_host(name="node-a")
+
+    def fetch(host: HostConfig, capability: str) -> Envelope:
+        if capability == "lldp":
+            data = _fixture("linux/lldp.json")
+            port = data["lldp"]["interface"][0]["enp1s0"]["port"]
+            port["descr"] = "uplink"
+            return _env(capability, {"lldp_json": data})
+        return _linux_fetch(host, capability)
+
+    _collector(conn, (host,), fetch=fetch).collect(None, conn)
+    links = {(r["a_device"], r["a_interface"], r["b_device"], r["b_interface"])
+             for r in _rows(conn, "SELECT * FROM links WHERE source='lldp'")}
+    assert ("ap-one", "uplink", "node-a", "enp1s0") in links
+    assert not any(row[1] == "br0" for row in links)
+
+
 def test_failed_host_is_isolated_and_never_pruned(conn: sqlite3.Connection):
     hosts = (_linux_host(), _freebsd_host())
     _collector(conn, hosts).collect(None, conn)

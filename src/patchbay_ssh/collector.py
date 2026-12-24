@@ -358,12 +358,42 @@ class SSHCollector:
                 "JOIN devices d ON d.id = i.device_id "
                 "WHERE lower(i.mac) = ? ORDER BY d.name, i.name",
                 (mac.lower(),)).fetchall()
-            for device_name, iface_name in rows:
-                if str(device_name).lower() == remote_system.lower():
-                    return str(iface_name)
-            if rows:
-                return str(rows[0][1])
+            matching = [str(iface_name) for device_name, iface_name in rows
+                        if str(device_name).lower() == remote_system.lower()]
+            candidates = matching or [str(iface_name) for _, iface_name in rows]
+            if len(candidates) == 1:
+                return candidates[0]
+            if len(candidates) > 1:
+                by_name = {name.lower(): name for name in candidates}
+                for reported in self._reported_port_names(raw_port, rec):
+                    normalized = self._normalize_port_name(reported)
+                    if normalized in by_name:
+                        return by_name[normalized]
+                # A shared MAC (common on Linux bridges and OpenWrt VLAN
+                # interfaces) says nothing about which port LLDP meant. Keep
+                # the reported name instead of guessing alphabetically.
+                return raw_port
         return raw_port
+
+    @staticmethod
+    def _reported_port_names(raw_port: str, rec: dict[str, Any]) -> list[str]:
+        names: list[str] = []
+        for value in (
+            rec.get("remote_port_ifname"),
+            raw_port,
+            rec.get("remote_port_descr"),
+            rec.get("remote_port_id"),
+        ):
+            if isinstance(value, str) and value.strip() and value.strip() not in names:
+                names.append(value.strip())
+        return names
+
+    @staticmethod
+    def _normalize_port_name(value: str) -> str:
+        # LLDP descriptions often carry a parenthetical role such as
+        # "ETH0(PoE IN)"; compare only the interface name before it.
+        base = value.split("(", 1)[0].split("[", 1)[0]
+        return base.strip().lower()
 
     def _prune_links(
         self,
