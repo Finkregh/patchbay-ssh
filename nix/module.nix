@@ -27,9 +27,6 @@ let
   authorizedKeys = map (key: "${keyOptions} ${key}") cfg.authorizedKeys;
 
   sudoConfig = {
-    extraConfig = ''
-      Defaults:${cfg.user} !requiretty
-    '';
     extraRules = [
       {
         users = [ cfg.user ];
