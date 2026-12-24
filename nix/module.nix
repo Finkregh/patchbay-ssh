@@ -27,6 +27,9 @@ let
   authorizedKeys = map (key: "${keyOptions} ${key}") cfg.authorizedKeys;
 
   sudoConfig = {
+    extraConfig = ''
+      Defaults:${cfg.user} env_keep += "SSH_ORIGINAL_COMMAND"
+    '';
     extraRules = [
       {
         users = [ cfg.user ];
