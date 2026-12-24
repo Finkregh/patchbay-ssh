@@ -16,7 +16,7 @@ set -u
 umask 077
 LC_ALL=C
 export LC_ALL
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+PATH=/run/current-system/sw/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 
 json_quote() {
@@ -53,18 +53,21 @@ fail_envelope() {
 if [ -n "${SUDO_USER:-}" ]; then
     owner=
     mode=
-    if stat -c '%u %a' "$0" >/dev/null 2>&1; then
-        owner=$(stat -c '%u' "$0" 2>/dev/null)
-        mode=$(stat -c '%a' "$0" 2>/dev/null)
-    elif stat -f '%u %Lp' "$0" >/dev/null 2>&1; then
-        owner=$(stat -f '%u' "$0" 2>/dev/null)
-        mode=$(stat -f '%Lp' "$0" 2>/dev/null)
+    if stat -L -c '%u %a' "$0" >/dev/null 2>&1; then
+        owner=$(stat -L -c '%u' "$0" 2>/dev/null)
+        mode=$(stat -L -c '%a' "$0" 2>/dev/null)
+    elif stat -L -f '%u %Lp' "$0" >/dev/null 2>&1; then
+        owner=$(stat -L -f '%u' "$0" 2>/dev/null)
+        mode=$(stat -L -f '%Lp' "$0" 2>/dev/null)
     fi
     if [ "$owner" != "0" ]; then
         fail_envelope "" "refusing: script is not owned by root"
     fi
+    case "${#mode}" in
+        3) mode="0$mode" ;;
+    esac
     case "$mode" in
-        *[2367][0-7]|*[0-7][2367])
+        ???[2367]|??[2367]?)
             fail_envelope "" "refusing: script is writable by group or other"
             ;;
     esac
