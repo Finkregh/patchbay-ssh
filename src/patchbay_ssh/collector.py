@@ -51,7 +51,7 @@ class SSHCollector:
     name = SOURCE
     kind = "monitoring"
     title = "SSH hosts"
-    contract_version = 3
+    contract_version = 4
     settings_fields = (
         Text(
             "config_path",
