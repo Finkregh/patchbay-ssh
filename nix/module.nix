@@ -9,6 +9,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }:
@@ -24,6 +25,24 @@ let
   );
 
   authorizedKeys = map (key: "${keyOptions} ${key}") cfg.authorizedKeys;
+
+  sudoConfig = {
+    extraConfig = ''
+      Defaults:${cfg.user} !requiretty
+    '';
+    extraRules = [
+      {
+        users = [ cfg.user ];
+        runAs = "root";
+        commands = [
+          {
+            command = cfg.installPath;
+            options = [ "NOPASSWD" ];
+          }
+        ];
+      }
+    ];
+  };
 in
 {
   options.services.patchbaySsh = {
@@ -147,22 +166,9 @@ in
       ${cfg.user} = { };
     };
 
-    security.sudo = lib.mkIf cfg.sudoers.enable {
-      extraConfig = ''
-        Defaults:${cfg.user} !requiretty
-      '';
-      extraRules = [
-        {
-          users = [ cfg.user ];
-          runAs = "root";
-          commands = [
-            {
-              command = cfg.installPath;
-              options = [ "NOPASSWD" ];
-            }
-          ];
-        }
-      ];
-    };
+    # Support both classic sudo and sudo-rs (NixOS systems using
+    # `security.sudo-rs.enable` ignore `security.sudo.extraRules`).
+    security.sudo = lib.mkIf cfg.sudoers.enable sudoConfig;
+    security.sudo-rs = lib.mkIf (cfg.sudoers.enable && options ? security.sudo-rs) sudoConfig;
   };
 }
