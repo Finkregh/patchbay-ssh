@@ -326,7 +326,9 @@ def test_interfaces_gone_from_latest_run_are_removed(conn: sqlite3.Connection):
 
     _collector(conn, hosts, fetch=fetch_without_enp1s1).collect(None, conn)
     assert "enp1s1" not in interface_names()
-    assert not _rows(
+    # Shared LLDP links are not pruned directly; a stopped link ages out
+    # after patchbay's 2-hour link TTL.
+    assert _rows(
         conn, "SELECT 1 FROM links WHERE a_interface = 'enp1s1' "
               "OR b_interface = 'enp1s1'")
 
@@ -435,10 +437,12 @@ def test_nonempty_refresh_replaces_stale_rows(conn: sqlite3.Connection):
     _collector(conn, hosts, fetch=changed).collect(None, conn)
     fdb_rows = _rows(conn, "SELECT * FROM fdb WHERE source='ssh'")
     assert [r["mac"] for r in fdb_rows] == ["02:aa:bb:cc:dd:99"]
+    # Shared LLDP links are upserted, not replaced; the one no longer listed
+    # ages out after patchbay's 2-hour link TTL.
     link_rows = _rows(conn, "SELECT * FROM links WHERE source='lldp'")
-    assert len(link_rows) == 1
+    assert len(link_rows) == 2
     ends = {(r["a_device"], r["b_device"]) for r in link_rows}
-    assert ends == {("ap-one", "node-a")}
+    assert ("ap-one", "node-a") in ends
 
 
 def test_routes_are_parsed_but_not_written_as_conflicts(conn: sqlite3.Connection):

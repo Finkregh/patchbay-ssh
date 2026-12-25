@@ -74,8 +74,10 @@ the envelope, and the collector skips that host for the poll (no pruning).
 ## Host configuration
 
 The collector declares `kind = "monitoring"`, `title = "SSH hosts"`, and
-`contract_version = 4` (requires patchbay 0.51.0 or later; upgrade patchbay before
-installing this plugin). Configure `config_path` on **Settings > Sources** (default
+`contract_version = 5` (requires patchbay with the plugin helpers from PR #770,
+merged after 0.51.0; upgrade patchbay before installing this plugin). A version 4
+plugin still loads on 0.51.0/0.52+, but version 5 needs `db.retire_interfaces`
+without a prefix and says so on older patchbay. Configure `config_path` on **Settings > Sources** (default
 `/data/ssh-hosts.toml`): it points at the TOML file below on the patchbay host.
 Secrets stay in key file paths or mounted files, never in the TOML. The debug
 CLI takes the file explicitly with `--config`.
@@ -188,9 +190,11 @@ and only the read-only capability output is returned).
      the same device name) — handles AP vendors whose LLDP port labels
      (`ETH0(PoE IN)`) differ from controller interface names (`eth0.N`);
   3. the raw LLDP port description/id (or `?`).
-  Links are refreshed per host on a successful non-empty LLDP listing; stale rows are
-  pruned only for that host's local interfaces. On a failed capability the existing
-  rows are untouched.
+  Links are refreshed per host on a successful non-empty LLDP listing; shared `lldp`
+  links are only upserted, so a link no longer reported ages out after patchbay's
+  2-hour link TTL. On a failed capability the existing rows are untouched.
+  Stale plugin-owned interfaces are retired with `db.retire_interfaces` (without a
+  prefix).
 - **fdb**: written with `db.save_mac_table` as `source="ssh"`, `device=<host>`,
   `interface`, `mac`, `vlan` (0 when the platform omits it). Replace-by-host is
   guarded: never deletes on failure or an empty answer.

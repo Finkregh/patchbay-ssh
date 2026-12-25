@@ -51,7 +51,7 @@ class SSHCollector:
     name = SOURCE
     kind = "monitoring"
     title = "SSH hosts"
-    contract_version = 4
+    contract_version = 5
     settings_fields = (
         Text(
             "config_path",
@@ -244,29 +244,11 @@ class SSHCollector:
         # now excludes). Only when the latest interfaces read produced a list;
         # failed/missing reads keep the previous rows.
         if interfaces_listed:
-            if kept_interfaces:
-                marks = ",".join("?" * len(kept_interfaces))
-                stale = conn.execute(
-                    "SELECT id, name FROM interfaces WHERE device_id = ? "
-                    f"AND librenms_seen IS NULL AND name NOT IN ({marks})",
-                    (device_id, *sorted(kept_interfaces))).fetchall()
-            else:
-                stale = conn.execute(
-                    "SELECT id, name FROM interfaces WHERE device_id = ? "
-                    "AND librenms_seen IS NULL", (device_id,)).fetchall()
-            for iid, name in stale:
-                conn.execute("DELETE FROM interfaces WHERE id = ?", (iid,))
-                conn.execute(
-                    "DELETE FROM links WHERE source = ? AND "
-                    "((a_device = ? AND a_interface = ?) OR "
-                    " (b_device = ? AND b_interface = ?))",
-                    (LLDP_SOURCE, host.name, name, host.name, name))
+            db.retire_interfaces(
+                conn, source=SOURCE, device=host.name,
+                keep=sorted(kept_interfaces))
 
         # Precompute remote port resolutions with reads before writing links.
-        local_names = {
-            rec["name"] for rec in interfaces
-            if isinstance(rec, dict) and isinstance(rec.get("name"), str)
-        }
         resolved_links: list[tuple[str, str, str]] = []
         if lldp is not None:
             for rec in lldp:
@@ -285,11 +267,9 @@ class SSHCollector:
                     conn, host, remote_system, raw_port, rec)
                 resolved_links.append((local, remote_system.strip(), port))
 
-        # Write links, pruning this host's stale LLDP links only when the
-        # LLDP capability parsed successfully and returned rows.
+        # Write links. Shared LLDP links are only upserted; one this collector
+        # stops reporting ages out after patchbay's 2-hour link TTL.
         if lldp is not None:
-            if resolved_links:
-                self._prune_links(conn, host.name, local_names, resolved_links)
             for local, remote_system, port in resolved_links:
                 db.upsert_link(
                     conn, a_device=host.name, a_interface=local,
@@ -424,35 +404,6 @@ class SSHCollector:
         # "ETH0(PoE IN)"; compare only the interface name before it.
         base = value.split("(", 1)[0].split("[", 1)[0]
         return base.strip().lower()
-
-    def _prune_links(
-        self,
-        conn: sqlite3.Connection,
-        host_name: str,
-        local_names: set[str],
-        current: list[tuple[str, str, str]],
-    ) -> None:
-        keep: set[tuple[str, str, str, str]] = set()
-        for local, remote_system, port in current:
-            a, b = sorted([(host_name, local), (remote_system, port)])
-            keep.add((a[0], a[1], b[0], b[1]))
-        rows = conn.execute(
-            "SELECT a_device, a_interface, b_device, b_interface FROM links "
-            "WHERE source = ? AND (a_device = ? OR b_device = ?)",
-            (LLDP_SOURCE, host_name, host_name)).fetchall()
-        for a_dev, a_if, b_dev, b_if in rows:
-            key = (a_dev, a_if, b_dev, b_if)
-            if key in keep:
-                continue
-            ends_host = (
-                (a_dev == host_name and (not local_names or a_if in local_names)) or
-                (b_dev == host_name and (not local_names or b_if in local_names))
-            )
-            if ends_host:
-                conn.execute(
-                    "DELETE FROM links WHERE a_device=? AND a_interface=? "
-                    "AND b_device=? AND b_interface=? AND source=?",
-                    (a_dev, a_if, b_dev, b_if, LLDP_SOURCE))
 
 
 collector = SSHCollector()
