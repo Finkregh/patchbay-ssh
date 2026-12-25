@@ -148,11 +148,9 @@ class SSHCollector:
     ) -> bool:
         raw_hostinfo = parsed.get("hostinfo")
         hostinfo: dict[str, Any] = raw_hostinfo if isinstance(raw_hostinfo, dict) else {}
-        interfaces = parsed.get("interfaces")
-        if interfaces is not None and not isinstance(interfaces, list):
-            interfaces = None
-        if interfaces is None:
-            interfaces = []
+        raw_interfaces = parsed.get("interfaces")
+        interfaces_listed = isinstance(raw_interfaces, list)
+        interfaces = raw_interfaces if isinstance(raw_interfaces, list) else []
 
         lldp: list[dict[str, Any]] | None = None
         for cap in ("lldp", "lldp_keyvalue", "lldp_networkctl"):
@@ -185,6 +183,7 @@ class SSHCollector:
             conn, name=host.name, source=SOURCE, **fields)
         counts["hosts"] += 1
 
+        kept_interfaces: set[str] = set()
         for rec in interfaces:
             if not isinstance(rec, dict) or not isinstance(rec.get("name"), str):
                 continue
@@ -204,7 +203,30 @@ class SSHCollector:
             db.upsert_interface(
                 conn, device_id=device_id, name=rec["name"],
                 source=SOURCE, **iface_fields)
+            kept_interfaces.add(rec["name"])
             counts["interfaces"] += 1
+
+        # Remove interfaces this host no longer reports (or that the filter
+        # now excludes). Only when the latest interfaces read produced a list;
+        # failed/missing reads keep the previous rows.
+        if interfaces_listed:
+            if kept_interfaces:
+                marks = ",".join("?" * len(kept_interfaces))
+                stale = conn.execute(
+                    "SELECT id, name FROM interfaces WHERE device_id = ? "
+                    f"AND librenms_seen IS NULL AND name NOT IN ({marks})",
+                    (device_id, *sorted(kept_interfaces))).fetchall()
+            else:
+                stale = conn.execute(
+                    "SELECT id, name FROM interfaces WHERE device_id = ? "
+                    "AND librenms_seen IS NULL", (device_id,)).fetchall()
+            for iid, name in stale:
+                conn.execute("DELETE FROM interfaces WHERE id = ?", (iid,))
+                conn.execute(
+                    "DELETE FROM links WHERE source = ? AND "
+                    "((a_device = ? AND a_interface = ?) OR "
+                    " (b_device = ? AND b_interface = ?))",
+                    (LLDP_SOURCE, host.name, name, host.name, name))
 
         # Precompute remote port resolutions with reads before writing links.
         local_names = {

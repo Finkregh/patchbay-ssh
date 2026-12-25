@@ -288,6 +288,49 @@ def test_ambiguous_mac_resolution_falls_back_to_reported_port(conn: sqlite3.Conn
     assert not any(row[1] == "br0" for row in links)
 
 
+def test_interfaces_gone_from_latest_run_are_removed(conn: sqlite3.Connection):
+    hosts = (_linux_host(),)
+    _collector(conn, hosts).collect(None, conn)
+    conn.commit()
+
+    def interface_names() -> set[str]:
+        return {r["name"] for r in _rows(
+            conn, "SELECT name FROM interfaces WHERE device_id = "
+                  "(SELECT id FROM devices WHERE name = 'node-a')")}
+
+    assert {"enp1s0", "enp1s1", "br-lan"} <= interface_names()
+
+    # filtered out by the current config no longer remains in the table
+    _collector(conn, (_linux_host(
+        interface_exclude=("lo", "veth*", "br-lan")),)).collect(None, conn)
+    assert "br-lan" not in interface_names()
+    assert "enp1s0" in interface_names()
+
+    # an interface missing from the latest listing goes too, with its links
+    def fetch_without_enp1s1(host: HostConfig, capability: str) -> Envelope:
+        env = _linux_fetch(host, capability)
+        if capability == "interfaces":
+            data = json.loads(env.command("ip_link").stdout)
+            data = [r for r in data if r.get("ifname") != "enp1s1"]
+            env = _env(capability, {
+                "ip_link": data,
+                "ip_addr": _fixture("linux/ip_addr.json"),
+            })
+        elif capability == "lldp":
+            data = _fixture("linux/lldp.json")
+            data["lldp"]["interface"] = [
+                entry for entry in data["lldp"]["interface"]
+                if "enp1s1" not in entry]
+            env = _env(capability, {"lldp_json": data})
+        return env
+
+    _collector(conn, hosts, fetch=fetch_without_enp1s1).collect(None, conn)
+    assert "enp1s1" not in interface_names()
+    assert not _rows(
+        conn, "SELECT 1 FROM links WHERE a_interface = 'enp1s1' "
+              "OR b_interface = 'enp1s1'")
+
+
 def test_failed_host_is_isolated_and_never_pruned(conn: sqlite3.Connection):
     hosts = (_linux_host(), _freebsd_host())
     _collector(conn, hosts).collect(None, conn)
