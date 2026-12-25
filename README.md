@@ -74,7 +74,8 @@ the envelope, and the collector skips that host for the poll (no pruning).
 ## Host configuration
 
 The collector declares `kind = "monitoring"`, `title = "SSH hosts"`, and
-`contract_version = 3`. Configure `config_path` on **Settings > Sources** (default
+`contract_version = 4` (requires patchbay 0.51.0 or later; upgrade patchbay before
+installing this plugin). Configure `config_path` on **Settings > Sources** (default
 `/data/ssh-hosts.toml`): it points at the TOML file below on the patchbay host.
 Secrets stay in key file paths or mounted files, never in the TOML. The debug
 CLI takes the file explicitly with `--config`.
@@ -190,15 +191,16 @@ and only the read-only capability output is returned).
   Links are refreshed per host on a successful non-empty LLDP listing; stale rows are
   pruned only for that host's local interfaces. On a failed capability the existing
   rows are untouched.
-- **fdb**: `source="ssh"`, `device=<host>`, `interface`, `mac`, `vlan` (0 when the
-  platform omits it). Replace-by-host is guarded: never deletes on failure or an empty
-  answer.
+- **fdb**: written with `db.save_mac_table` as `source="ssh"`, `device=<host>`,
+  `interface`, `mac`, `vlan` (0 when the platform omits it). Replace-by-host is
+  guarded: never deletes on failure or an empty answer.
 - **neighbors**: ARP/ND rows become `address_sightings(kind="arp", source="ssh")`
   and endpoint rows with `ip` only; no hostname is ever recorded (ARP names are
   reverse DNS). Incomplete entries are dropped.
 - **vlans**: bridge VLAN membership (`bridge -j vlan show`) or FreeBSD VLAN
-  subinterfaces (`ifconfig` `vlan:` lines) feed `port_vlans`, `device_vlans`, and the
-  VLAN catalog with `source="ssh"`, replacing only this host's rows.
+  subinterfaces (`ifconfig` `vlan:` lines) are written with `db.save_port_vlans`,
+  `db.save_device_vlans`, and `db.save_vlans` as `source="ssh"`, replacing only this
+  host's rows.
 - **routes**: parsed and available to custom parsers / the debug CLI; this MVP does
   not write `subnets`, so it never conflicts with network-source routing evidence.
 

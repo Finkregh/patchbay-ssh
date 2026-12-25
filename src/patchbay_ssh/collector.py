@@ -121,9 +121,37 @@ class SSHCollector:
             "sightings": 0, "vlans": 0,
         }
         notes: list[str] = []
+        fdb_rows: list[dict[str, Any]] = []
+        fdb_unread: list[str] = []
+        vlan_port_rows: list[tuple[str, str, int, bool]] = []
+        vlan_device_rows: list[tuple[str, int]] = []
+        vlan_unread: list[str] = []
+        vlan_vids: set[int] = set()
         for host, parsed, parse_errors in fetched:
             notes.extend(parse_errors)
-            self._write_host(db, conn, host, parsed, counts)
+            self._write_host(
+                db, conn, host, parsed, counts,
+                fdb_rows, fdb_unread,
+                vlan_port_rows, vlan_device_rows, vlan_unread, vlan_vids)
+
+        # Replace this source's rows in one call per table, keeping rows of
+        # hosts that failed or could not report that capability.
+        failed_hosts = [
+            host.name for host in config.hosts
+            if host.name not in {h.name for h, _, _ in fetched}
+        ]
+        all_unread = [*failed_hosts, *fdb_unread]
+        db.save_mac_table(
+            conn, source=SOURCE, rows=fdb_rows or None, unread=all_unread)
+        vlans_unread = [*failed_hosts, *vlan_unread]
+        db.save_port_vlans(
+            conn, source=SOURCE, rows=vlan_port_rows, unread=vlans_unread)
+        db.save_device_vlans(
+            conn, source=SOURCE, rows=vlan_device_rows, unread=vlans_unread)
+        if vlan_vids:
+            db.save_vlans(
+                conn, source=SOURCE,
+                rows=[(vid, None) for vid in sorted(vlan_vids)])
 
         summary = (
             f"{counts['hosts']} hosts, {counts['interfaces']} interfaces, "
@@ -145,6 +173,12 @@ class SSHCollector:
         host: HostConfig,
         parsed: dict[str, Any],
         counts: dict[str, int],
+        fdb_rows: list[dict[str, Any]],
+        fdb_unread: list[str],
+        vlan_port_rows: list[tuple[str, str, int, bool]],
+        vlan_device_rows: list[tuple[str, int]],
+        vlan_unread: list[str],
+        vlan_vids: set[int],
     ) -> bool:
         raw_hostinfo = parsed.get("hostinfo")
         hostinfo: dict[str, Any] = raw_hostinfo if isinstance(raw_hostinfo, dict) else {}
@@ -263,12 +297,9 @@ class SSHCollector:
                     source=LLDP_SOURCE)
                 counts["links"] += 1
 
-        # FDB: replace this host's source-scoped rows, guarded on non-empty.
+        # FDB: keep this host's latest entries for the source-wide replace
+        # below. An empty or unreadable listing leaves the host's rows alone.
         if fdb:
-            conn.execute(
-                "DELETE FROM fdb WHERE source = ? AND device = ?", (SOURCE, host.name))
-            now = db.now()
-            rows = []
             for rec in fdb:
                 if not isinstance(rec, dict):
                     continue
@@ -280,15 +311,15 @@ class SSHCollector:
                     vlan = int(rec.get("vlan") or 0)
                 except (TypeError, ValueError):
                     vlan = 0
-                rows.append((host.name, iface, mac.lower(), SOURCE, vlan))
+                fdb_rows.append({
+                    "device": host.name,
+                    "interface": iface,
+                    "mac": mac.lower(),
+                    "vlan": vlan,
+                })
                 counts["fdb"] += 1
-            if rows:
-                conn.executemany(
-                    "INSERT INTO fdb (device, interface, mac, source, vlan, seen_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?) "
-                    "ON CONFLICT(device, interface, mac, source, vlan) DO UPDATE SET "
-                    "seen_at=excluded.seen_at, aged=0",
-                    [(*row, now) for row in rows])
+        else:
+            fdb_unread.append(host.name)
 
         # ARP/ND sightings. Never a hostname: ARP names are reverse DNS.
         if neighbors is not None:
@@ -307,14 +338,8 @@ class SSHCollector:
                 counts["sightings"] += db.save_sightings(
                     conn, source=SOURCE, kind="arp", rows=sightings)
 
-        # VLANs / bridge port membership.
+        # VLANs / bridge port membership, written source-wide below.
         if vlans is not None:
-            conn.execute(
-                "DELETE FROM port_vlans WHERE source = ? AND device = ?",
-                (SOURCE, host.name))
-            conn.execute(
-                "DELETE FROM device_vlans WHERE source = ? AND device = ?",
-                (SOURCE, host.name))
             seen_vids: set[int] = set()
             for rec in vlans:
                 if not isinstance(rec, dict):
@@ -330,31 +355,14 @@ class SSHCollector:
                 if not isinstance(iface, str) or not interface_allowed(iface, host):
                     continue
                 seen_vids.add(vid)
-                tagged = 1 if rec.get("tagged") else 0
-                conn.execute(
-                    "INSERT INTO port_vlans (device, interface, vid, tagged, source) "
-                    "VALUES (?, ?, ?, ?, ?) ON CONFLICT(device, interface, vid) DO NOTHING",
-                    (host.name, iface, vid, tagged, SOURCE))
+                vlan_port_rows.append(
+                    (host.name, iface, vid, bool(rec.get("tagged"))))
                 counts["vlans"] += 1
-            if seen_vids:
-                conn.executemany(
-                    "INSERT INTO device_vlans (device, vid, source) VALUES (?, ?, ?) "
-                    "ON CONFLICT(device, vid) DO NOTHING",
-                    [(host.name, vid, SOURCE) for vid in sorted(seen_vids)])
             for vid in sorted(seen_vids):
-                conn.execute(
-                    "INSERT INTO vlans (vid, name, source, last_seen) VALUES (?, ?, ?, ?) "
-                    "ON CONFLICT(vid) DO UPDATE SET last_seen=excluded.last_seen, "
-                    "name=COALESCE(vlans.name, excluded.name)",
-                    (vid, None, SOURCE, db.now()))
-            if seen_vids:
-                placeholders = ",".join("?" * len(seen_vids))
-                conn.execute(
-                    f"DELETE FROM vlans WHERE source = ? AND vid NOT IN ({placeholders}) "
-                    "AND vid NOT IN (SELECT vid FROM device_vlans) "
-                    "AND vid NOT IN (SELECT vid FROM port_vlans) "
-                    "AND vid NOT IN (SELECT vid FROM vnic_vlans)",
-                    (SOURCE, *sorted(seen_vids)))
+                vlan_device_rows.append((host.name, vid))
+                vlan_vids.add(vid)
+        else:
+            vlan_unread.append(host.name)
 
         return True
 
