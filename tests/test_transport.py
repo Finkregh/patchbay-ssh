@@ -137,8 +137,37 @@ def test_run_ssh_connect_failure_is_transport_error(tmp_path: Path):
     host = _host(tmp_path)
     client = FakeClient(connect_exc=paramiko.AuthenticationException("no"))
     with pytest.raises(TransportError, match="failed"):
-        run_ssh(host, "interfaces", client_factory=lambda: client)
+        run_ssh(host, "interfaces", client_factory=lambda: client,
+                openssh_runner=lambda *_: pytest.fail("must not fall back on auth refusal"))
     assert client.closed
+
+
+def test_run_ssh_falls_back_to_openssh_for_unsupported_key(tmp_path: Path):
+    host = _host(tmp_path)
+    client = FakeClient(connect_exc=paramiko.SSHException("Invalid key"))
+    calls = []
+
+    def fallback(h, capability):
+        calls.append((h, capability))
+        return decode_envelope(json.loads(_envelope(capability)), capability)
+
+    env = run_ssh(host, "interfaces", client_factory=lambda: client,
+                  openssh_runner=fallback)
+    assert calls == [(host, "interfaces")]
+    assert env.ok and env.capability == "interfaces"
+    assert client.closed
+
+
+def test_open_ssh_fallback_argv_pins_key_and_known_hosts(tmp_path: Path):
+    from patchbay_ssh.transport import _openssh_argv
+
+    host = _host(tmp_path)
+    argv = _openssh_argv(host, "interfaces")
+    assert host.key in argv and f"UserKnownHostsFile={host.known_hosts}" in argv
+    assert "BatchMode=yes" in argv
+    assert "StrictHostKeyChecking=yes" in argv
+    assert f"{host.user}@{host.address}" in argv
+    assert argv[-1] == "interfaces"
 
 
 def test_run_ssh_rejects_bad_envelope(tmp_path: Path):

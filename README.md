@@ -334,10 +334,13 @@ MIT — see [`LICENSE`](LICENSE).
   work, but test a real forced-command `command=` on a non-production key before
   rollout. This repository does not install `authorized_keys`, wrapper, or sudoers on
   any host.
-- **Patchbay image**: the plugin depends on `paramiko` (no `openssh-client`
-  needed); install the plugin into the patchbay environment and mount the
-  key/known_hosts/config read-only. The plugin does not manage keys or fetch host
-  keys at collect time.
+- **Patchbay image**: the plugin depends on `paramiko`. It uses Paramiko first,
+  and falls back to an OpenSSH `ssh` client when Paramiko cannot use the key
+  (for example an OpenSSH ML-DSA key such as `ssh-mldsa44-ed25519`); keep an
+  OpenSSH 10+ binary in the image only if you need those key types. Install the
+  plugin into the patchbay environment and mount the key/known_hosts/config
+  read-only. The plugin does not manage keys or fetch host keys at collect
+  time.
 - **Rate counters / phase 2**: sysfs counters and per-port rates are not implemented;
   `speed_bps` is populated where the command exposes it (FreeBSD media line).
 - **Routes**: parsed but not written to `subnets` in this MVP.
